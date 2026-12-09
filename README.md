@@ -14,7 +14,7 @@ To add photos, they press the button on the frame, then open `http://frame.local
 
 Between choosing and sending, the page offers:
 
-- **Look**: Natural (default), Poster (flatter areas of colour) or Duotone (black, white and one ink: the one closest to each photo's main colour, or red, blue, yellow or green). Each choice shows the chosen photo drawn that way. The phone remembers the choice.
+- **Look**: Natural (default; dithered with [epdoptimize](https://github.com/paperlesspaper/epdoptimize) against the panel's measured colours, which looks far closer to the photo on the panel), Poster (flatter areas of colour) or Duotone (black, white and one ink: the one closest to each photo's main colour, or red, blue, yellow or green). Each choice shows the chosen photo drawn that way. The phone remembers the choice.
 - **Show on a date every year** (collapsed): a month and day. The photo is then shown on that day every year, instead of the usual picture, and is not part of the daily rotation. An optional greeting is printed in red in a white band across the top. The frame keeps its current picture until that day.
 - **Add a caption** (collapsed): a message and a "from" line, printed in black in the same band.
 
@@ -158,7 +158,7 @@ The photos partition (1,572,864 bytes, 384 blocks of 4 KB) holds 10 photos and t
 
 ### Tuning colours
 
-The browser does the image work. In `firmware/src/index.html`, `PALETTE` holds the RGB values used to match pixels to the six inks, and `SATURATION` (1.4) and `CONTRAST` (1.15) adjust the photo before Floyd-Steinberg dithering. Poster carries 40% of the error to the neighbouring pixels instead of all of it. Change them to suit your panel. The palette order must stay the same as `COLORS` in `main.cpp`.
+The browser does the image work. Natural uses epdoptimize 1.4.2, bundled into `firmware/src/index.html` (about 95 KB; the command to rebuild it is in the comment above it): it picks tone mapping and dither settings for each photo and dithers against `aitjcizeSpectra6Palette`, the measured colours of a Spectra 6 panel, with no worker or WebAssembly. If it fails, the page falls back to the older dither. Poster, Duotone, the page's previews and the artwork dithered on the frame still use `PALETTE`, the RGB values used to match pixels to the six inks, with `SATURATION` (1.4) and `CONTRAST` (1.15) applied before Floyd-Steinberg dithering. Poster carries 40% of the error to the neighbouring pixels instead of all of it. Change them to suit your panel. The palette order must stay the same as `COLORS` in `main.cpp`.
 
 To check the dither and packing code without a browser or a board:
 
@@ -229,6 +229,7 @@ One non-obvious finding: the panel's control lines must be held low whenever the
 
 - [GxEPD2](https://github.com/ZinggJM/GxEPD2) by Jean-Marc Zingg, the panel driver.
 - [Inter](https://github.com/rsms/inter) by The Inter Project Authors, the typeface for the date and the Today page, under the SIL Open Font License 1.1 (`firmware/src/fonts-OFL.txt`).
+- [epdoptimize](https://github.com/paperlesspaper/epdoptimize) by paperlesspaper, the Natural dither and the measured Spectra 6 palette, under the Apache License 2.0 (bundled in `firmware/src/index.html`; license in `firmware/src/epdoptimize-LICENSE.txt`).
 - Museum art: public-domain images from [The Cleveland Museum of Art](https://www.clevelandart.org/open-access) (Open Access, CC0).
 
 ## License
