@@ -89,6 +89,7 @@ struct Diag {
 } dg;
 #endif
 void breathe(uint8_t r, uint8_t g, uint8_t b);
+bool noWifi;  // the drawing light is red, for the "No Wi-Fi" screen
 struct Panel : GxEPD2_730c_GDEP073E01 {
 #ifdef TEST_BUSY_LOOSE  // bench only: listen for BUSY on an unconnected pin pulled high, as a loose wire reads
   Panel() : GxEPD2_730c_GDEP073E01(10, 9, 6, 11) { _busy_timeout = SHORT_WAIT; }
@@ -108,7 +109,7 @@ struct Panel : GxEPD2_730c_GDEP073E01 {
     if (millis() - t >= 15000) return;
     Serial.printf("panel said done after %lu ms: check the BUSY wire\n", millis() - t);
     while (millis() - t < MIN_REDRAW_MS) {
-      breathe(40, 20, 0);
+      breathe(40, noWifi ? 0 : 20, 0);
       delay(20);
     }
   }
@@ -147,8 +148,8 @@ DNSServer *setupDns;
 WebServer *setupWeb;
 volatile bool pressed;  // the button was pressed while the frame was busy drawing
 
-// The onboard light: green while the page can be opened, amber (breathing) while drawing, blue
-// (breathing) in Wi-Fi setup, off asleep. Dim on purpose: about 1 mA against the 90 mA the frame draws
+// The onboard light: green breathing while it joins Wi-Fi, green while the page can be opened, amber
+// (breathing) while drawing, blue (breathing) in Wi-Fi setup, red when its Wi-Fi is not there, off asleep. Dim on purpose: about 1 mA against the 90 mA the frame draws
 // awake anyway. Off for the nightly timer wake, when nobody is watching.
 bool watched;
 void led(uint8_t r, uint8_t g, uint8_t b) {
@@ -173,7 +174,7 @@ void whilePanelBusy(const void *) {
       setupDns->processNextRequest();
       setupWeb->handleClient();
     }
-    breathe(40, 20, 0);
+    breathe(40, noWifi ? 0 : 20, 0);
     delay(10);
     return;
   }
@@ -187,7 +188,7 @@ void whilePanelBusy(const void *) {
   esp_sleep_enable_gpio_wakeup();
   esp_sleep_enable_timer_wakeup(watched ? 60000 : 1000000);  // watched: wake often enough to breathe smoothly
   esp_light_sleep_start();
-  breathe(40, 20, 0);
+  breathe(40, noWifi ? 0 : 20, 0);
 #ifdef DIAG_REDRAWS
   dg.see(digitalRead(5));
   if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_GPIO && digitalRead(5) == LOW && digitalRead(BUTTON) == HIGH) dg.spurious++;
@@ -1179,6 +1180,13 @@ void showSetup() {  // the QR code joins the phone to the frame's network
   esp_qrcode_generate(&cfg, qrText);
 }
 
+void showNoWifi(const char *ssid) {  // pressed, but the network it knows is not there (a trip, a new router)
+  static char name[48];
+  snprintf(name, sizeof name, "\"%.32s\".", ssid);
+  const char *const lines[] = {"I can't find the Wi-Fi", name, "", "To use another network,", "hold my button for", "5 seconds, then let go."};
+  showText("No Wi-Fi", lines, 6);
+}
+
 void showConnected(const char *ip) {
   static char ipLine[48];
   snprintf(ipLine, sizeof ipLine, "(or http://%s)", ip);
@@ -1258,6 +1266,10 @@ void session(bool resetWifi) {
   WiFi.mode(WIFI_STA);
   wifi_config_t stored = {};
   esp_wifi_get_config(WIFI_IF_STA, &stored);
+#ifdef TEST_LOST_WIFI  // bench only: know a network that is not there, to see the "No Wi-Fi" screen
+  strcpy((char *)stored.sta.ssid, "Not here");
+  WiFi.begin("Not here", "password1");
+#endif
   bool setupShown = false;
   if (stored.sta.ssid[0] && !resetWifi) {
 #if TEST_BAD_FIRMWARE != 1  // bench only: 1 never joins Wi-Fi, 2 hangs, to test the rollback
@@ -1270,13 +1282,27 @@ void session(bool resetWifi) {
   }
 
   uint32_t start = millis();
+  if (!setupShown) led(0, 3, 0);
   while (!gotIp) {
     delay(50);
+    breathe(0, 12, 0);  // something is happening, from the moment of the press
     esp_task_wdt_reset();
 #if TEST_BAD_FIRMWARE == 2
     while (true) {}
 #endif
-    if (millis() - start > WIFI_TIMEOUT_MS) return;  // give up, keep the current picture
+    if (millis() - start > WIFI_TIMEOUT_MS) {
+      // Its network is not there. Say so, in red, instead of going dark: someone pressed the button and
+      // would otherwise see nothing at all. (Not a firmware on trial: that rolls back at once.)
+      if (stored.sta.ssid[0] && !setupShown && !pending) {
+        Serial.printf("wifi \"%s\" not found\n", (const char *)stored.sta.ssid);
+        WiFi.disconnect(true);
+        WiFi.mode(WIFI_OFF);
+        radioOff = noWifi = true;
+        led(40, 0, 0);
+        showNoWifi((const char *)stored.sta.ssid);
+      }
+      return;  // keep the current picture
+    }
   }
   Serial.printf("ip %s\n", WiFi.localIP().toString().c_str());
   WiFi.setSleep(true);  // modem sleep between beacons: about a third of the idle current

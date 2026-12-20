@@ -41,7 +41,7 @@ The button does two things:
 - Press it: wake the frame and open the upload page for a few minutes.
 - Hold it for about 5 seconds, either to wake the frame or while the upload page is open: forget the stored Wi-Fi and start the Wi-Fi setup again, with the "Photo Frame" network and the QR code (for a new router or a new home). It triggers after 3 seconds, because people told to hold for 5 let go at about 4; the light turns blue the moment the hold has registered.
 
-The light on the board: green while the page can be opened, amber breathing slowly while the frame redraws, blue breathing slowly during Wi-Fi setup. It stays off for the nightly change, when nobody is watching.
+The light on the board: green breathing while the frame looks for its Wi-Fi, steady green while the page can be opened, amber breathing slowly while the frame redraws, blue breathing slowly during Wi-Fi setup. Red means its Wi-Fi network is not there (a trip, a new router): the panel then says "No Wi-Fi" with the network's name and how to set up another one (hold the button for 5 seconds), and the frame sleeps. It stays off for the nightly change, when nobody is watching.
 
 ## Parts and wiring
 
