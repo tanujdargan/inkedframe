@@ -1,0 +1,42 @@
+{
+  "enabledRules": [
+    "R2",
+    "R5",
+    "R6",
+    "R9",
+    "R12",
+    "R13",
+    "R17",
+    "R18",
+    "P1",
+    "P2",
+    "P9",
+    "P18",
+    "P20",
+    "P21"
+  ],
+  "thresholds": {
+    "maxReplyWords": 250,
+    "maxCommentLines": 12,
+    "maxCommandChars": 240
+  },
+  "requiredFacts": [],
+  "allowlists": {
+    "secrets": [],
+    "secretPaths": ["**/.env.example", "**/*.example", "**/*.example.*", "fixtures/**"],
+    "secretValues": [
+      "changeme",
+      "placeholder",
+      "example",
+      "dummy",
+      "fake",
+      "sample",
+      "redacted",
+      "todo",
+      "replace-me",
+      "your-api-key",
+      "your_api_key"
+    ],
+    "commentPaths": ["fixtures/**"]
+  }
+}

@@ -1,0 +1,29 @@
+#!/bin/sh
+# Run the shared rule checker against staged changes.
+# If the checker is not installed, print a note and allow the commit.
+
+set -eu
+
+ROOT=$(git rev-parse --show-toplevel)
+cd "$ROOT"
+
+# Return 0 when npx can resolve a local or global rule-checker binary.
+checker_available_via_npx() {
+  npx --no-install rule-checker --help >/dev/null 2>&1
+}
+
+# Run rule-checker with the given arguments, or skip when it is missing.
+run_rule_checker() {
+  if [ -f "$ROOT/node_modules/rule-checker/dist/cli.js" ]; then
+    node "$ROOT/node_modules/rule-checker/dist/cli.js" "$@"
+    return $?
+  fi
+  if checker_available_via_npx; then
+    npx --no-install rule-checker "$@"
+    return $?
+  fi
+  echo "rule-checker is not installed; skipping the pre-commit check."
+  return 0
+}
+
+run_rule_checker repo --staged
